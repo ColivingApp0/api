@@ -2,6 +2,8 @@ package com.coliving.api.accommodation.application.usecase
 
 import com.coliving.api.accommodation.application.dto.UnitBookingInfo
 import com.coliving.api.accommodation.application.query.UnitBookingQuery
+import com.coliving.api.accommodation.domain.model.Property
+import com.coliving.api.accommodation.domain.model.Publication
 import com.coliving.api.accommodation.domain.model.Unit
 import com.coliving.api.accommodation.domain.repository.PropertyPhotoRepository
 import com.coliving.api.accommodation.domain.repository.PropertyRepository
@@ -32,6 +34,28 @@ class UnitBookingQueryService(
         return toInfo(unit)
     }
 
+    @Transactional(readOnly = true)
+    override fun getUnitBookingInfos(unitIds: Collection<UUID>): Map<UUID, UnitBookingInfo> {
+        val units = unitRepository.findByIds(unitIds)
+        if (units.isEmpty()) return emptyMap()
+
+        val ids = units.map { it.id }
+        val publications = publicationRepository.findByUnitIds(ids).associateBy { it.unitId }
+        val properties = propertyRepository.findByIds(units.map { it.propertyId }.distinct())
+            .associateBy { it.id }
+        val unitPhotos = unitPhotoRepository.findByUnitIds(ids).groupBy { it.unitId }
+        val propertyPhotos = propertyPhotoRepository.findByPropertyIds(properties.keys)
+            .groupBy { it.propertyId }
+
+        return units.mapNotNull { unit ->
+            val publication = publications[unit.id] ?: return@mapNotNull null
+            val property = properties[unit.propertyId] ?: return@mapNotNull null
+            val photoUrl = unitPhotos[unit.id]?.firstOrNull()?.url
+                ?: propertyPhotos[property.id]?.firstOrNull()?.url
+            unit.id to toInfo(unit, publication, property, photoUrl)
+        }.toMap()
+    }
+
     @Transactional
     override fun lockUnitBookingInfo(unitId: UUID): UnitBookingInfo? {
         val unit = unitRepository.findByIdForUpdate(unitId) ?: return null
@@ -39,10 +63,11 @@ class UnitBookingQueryService(
     }
 
     @Transactional(readOnly = true)
-    override fun unitIdsOfHost(hostId: UUID): List<UUID> =
-        propertyRepository.findByHost(hostId)
-            .flatMap { property -> unitRepository.findByProperty(property.id) }
-            .map { it.id }
+    override fun unitIdsOfHost(hostId: UUID): List<UUID> {
+        val properties = propertyRepository.findByHost(hostId)
+        if (properties.isEmpty()) return emptyList()
+        return unitRepository.findByPropertyIds(properties.map { it.id }).map { it.id }
+    }
 
     @Transactional(readOnly = true)
     override fun isHostOfUnit(unitId: UUID, hostId: UUID): Boolean =
@@ -60,7 +85,16 @@ class UnitBookingQueryService(
         val property = propertyRepository.findById(unit.propertyId) ?: return null
         val photoUrl = unitPhotoRepository.findByUnit(unit.id).firstOrNull()?.url
             ?: propertyPhotoRepository.findByProperty(property.id).firstOrNull()?.url
-        return UnitBookingInfo(
+        return toInfo(unit, publication, property, photoUrl)
+    }
+
+    private fun toInfo(
+        unit: Unit,
+        publication: Publication,
+        property: Property,
+        photoUrl: String?,
+    ): UnitBookingInfo =
+        UnitBookingInfo(
             unitId = unit.id,
             propertyId = property.id,
             publicationId = publication.id,
@@ -76,5 +110,4 @@ class UnitBookingQueryService(
             priceUnit = unit.priceUnit,
             hostId = property.hostId,
         )
-    }
 }

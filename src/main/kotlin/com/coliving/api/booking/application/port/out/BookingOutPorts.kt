@@ -32,6 +32,9 @@ interface UnitCatalogPort {
 
     fun findBookableUnit(unitId: UUID): BookableUnit?
 
+    /** Batch snapshot for list endpoints (one query per table, not per room). */
+    fun findBookableUnits(unitIds: Collection<UUID>): Map<UUID, BookableUnit>
+
     /** Same snapshot with a pessimistic write lock on the room row. */
     fun lockBookableUnit(unitId: UUID): BookableUnit?
 

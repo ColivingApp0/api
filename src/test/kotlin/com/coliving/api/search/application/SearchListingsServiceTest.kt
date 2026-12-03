@@ -134,6 +134,36 @@ class SearchListingsServiceTest {
     }
 
     @Test
+    fun `paginates after filtering and sorting`() {
+        repeat(5) { index ->
+            catalog.add(roomTitle = "R$index", price = BigDecimal((index + 1) * 100))
+        }
+
+        val first = service.search(
+            SearchListingsCommand(sort = ListingSort.PRICE_ASC, page = 0, size = 2),
+        )
+        val third = service.search(
+            SearchListingsCommand(sort = ListingSort.PRICE_ASC, page = 2, size = 2),
+        )
+
+        assertEquals(listOf("R0", "R1"), first.map { it.roomTitle })
+        assertEquals(listOf("R4"), third.map { it.roomTitle })
+    }
+
+    @Test
+    fun `rejects invalid pagination parameters`() {
+        assertFailsWith<InvalidArgumentException> {
+            service.search(SearchListingsCommand(size = 0))
+        }
+        assertFailsWith<InvalidArgumentException> {
+            service.search(SearchListingsCommand(page = -1, size = 10))
+        }
+        assertFailsWith<InvalidArgumentException> {
+            service.search(SearchListingsCommand(size = 101))
+        }
+    }
+
+    @Test
     fun `validates price range and capacity`() {
         assertFailsWith<InvalidArgumentException> {
             service.search(SearchListingsCommand(minPrice = BigDecimal("900"), maxPrice = BigDecimal("100")))

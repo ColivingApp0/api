@@ -30,12 +30,19 @@ class PublicationSearchQueryService(
     @Transactional(readOnly = true)
     override fun findPublishedListings(): List<PublishedListingInfo> {
         val publications = publicationRepository.findAllPublished()
-        val units = publications.mapNotNull { publication ->
-            unitRepository.findById(publication.unitId)?.let { publication to it }
-        }
-        val occupancy = occupancyPort.occupiedPlacesOf(units.map { it.second.id })
-        return units.mapNotNull { (publication, unit) ->
-            val property = propertyRepository.findById(unit.propertyId) ?: return@mapNotNull null
+        if (publications.isEmpty()) return emptyList()
+
+        val unitIds = publications.map { it.unitId }
+        val units = unitRepository.findByIds(unitIds).associateBy { it.id }
+        val propertyIds = units.values.map { it.propertyId }.distinct()
+        val properties = propertyRepository.findByIds(propertyIds).associateBy { it.id }
+        val unitPhotos = unitPhotoRepository.findByUnitIds(unitIds).groupBy { it.unitId }
+        val propertyPhotos = propertyPhotoRepository.findByPropertyIds(propertyIds).groupBy { it.propertyId }
+        val occupancy = occupancyPort.occupiedPlacesOf(unitIds)
+
+        return publications.mapNotNull { publication ->
+            val unit = units[publication.unitId] ?: return@mapNotNull null
+            val property = properties[unit.propertyId] ?: return@mapNotNull null
             if (property.archived) return@mapNotNull null
             val occupied = occupancy[unit.id] ?: 0
             PublishedListingInfo(
@@ -58,8 +65,8 @@ class PublicationSearchQueryService(
                 capacity = unit.maxGuests,
                 occupiedPlaces = occupied,
                 availablePlaces = unit.availablePlaces(occupied),
-                photoUrl = unitPhotoRepository.findByUnit(unit.id).firstOrNull()?.url,
-                propertyPhotoUrl = propertyPhotoRepository.findByProperty(property.id).firstOrNull()?.url,
+                photoUrl = unitPhotos[unit.id]?.firstOrNull()?.url,
+                propertyPhotoUrl = propertyPhotos[property.id]?.firstOrNull()?.url,
                 publishedAt = publication.updatedAt,
                 serviceCodes = publication.services,
                 accessibilityCodes = unit.accessibilityCodes,

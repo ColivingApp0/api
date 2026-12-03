@@ -27,6 +27,9 @@ data class SearchListingsCommand(
     val propertyId: UUID? = null,
     val services: Set<UUID>? = null,
     val accessibilityCode: UUID? = null,
+    /** Optional offset pagination; null keeps the historical full result. */
+    val page: Int = 0,
+    val size: Int? = null,
 )
 
 /** Monthly room search result. No resident identity is ever exposed here. */

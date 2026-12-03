@@ -15,6 +15,9 @@ class AccommodationCatalogProvider(
     override fun findBookableUnit(unitId: UUID): BookableUnit? =
         unitBookingQuery.getUnitBookingInfo(unitId)?.toBookable()
 
+    override fun findBookableUnits(unitIds: Collection<UUID>): Map<UUID, BookableUnit> =
+        unitBookingQuery.getUnitBookingInfos(unitIds).mapValues { (_, info) -> info.toBookable() }
+
     override fun lockBookableUnit(unitId: UUID): BookableUnit? =
         unitBookingQuery.lockUnitBookingInfo(unitId)?.toBookable()
 

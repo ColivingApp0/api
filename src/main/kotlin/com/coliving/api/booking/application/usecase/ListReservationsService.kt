@@ -20,17 +20,24 @@ class ListReservationsService(
 ) {
 
     @Transactional(readOnly = true)
-    fun listMine(guestId: UUID): List<ReservationView> =
-        reservationRepository.findByGuest(guestId).map {
-            createReservationService.toView(it, unitCatalogPort.findBookableUnit(it.unitId))
+    fun listMine(guestId: UUID): List<ReservationView> {
+        val reservations = reservationRepository.findByGuest(guestId)
+        if (reservations.isEmpty()) return emptyList()
+        val units = unitCatalogPort.findBookableUnits(reservations.map { it.unitId }.distinct())
+        return reservations.map {
+            createReservationService.toView(it, units[it.unitId])
         }
+    }
 
     @Transactional(readOnly = true)
     fun listForHost(hostId: UUID): List<ReservationView> {
         val unitIds = unitCatalogPort.unitIdsOfHost(hostId)
         if (unitIds.isEmpty()) return emptyList()
-        return reservationRepository.findByUnitIds(unitIds).map {
-            createReservationService.toView(it, unitCatalogPort.findBookableUnit(it.unitId))
+        val reservations = reservationRepository.findByUnitIds(unitIds)
+        if (reservations.isEmpty()) return emptyList()
+        val units = unitCatalogPort.findBookableUnits(reservations.map { it.unitId }.distinct())
+        return reservations.map {
+            createReservationService.toView(it, units[it.unitId])
         }
     }
 

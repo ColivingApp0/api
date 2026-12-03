@@ -44,6 +44,8 @@ class PublicSearchController(
         @RequestParam("propertyId") propertyId: UUID?,
         @RequestParam("services") services: String?,
         @RequestParam("accessibilityCode") accessibilityCode: UUID?,
+        @RequestParam("page", defaultValue = "0") page: Int,
+        @RequestParam("size", required = false) size: Int?,
     ): List<ListingView> = searchListingsService.search(
         SearchListingsCommand(
             q = q,
@@ -62,6 +64,8 @@ class PublicSearchController(
             propertyId = propertyId,
             services = services?.split(",")?.map { UUID.fromString(it.trim()) }?.toSet(),
             accessibilityCode = accessibilityCode,
+            page = page,
+            size = size,
         ),
     )
 }

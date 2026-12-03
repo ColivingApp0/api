@@ -17,6 +17,7 @@ import com.coliving.api.messaging.domain.model.UserBlock
 import com.coliving.api.messaging.domain.repository.ConversationReportRepository
 import com.coliving.api.messaging.domain.repository.ConversationRepository
 import com.coliving.api.messaging.domain.repository.MessageRepository
+import com.coliving.api.messaging.domain.repository.MessageStats
 import com.coliving.api.messaging.domain.repository.NotificationRepository
 import com.coliving.api.messaging.domain.repository.PushTokenRepository
 import com.coliving.api.messaging.domain.repository.UserBlockRepository
@@ -82,6 +83,12 @@ class FakeMessageRepository : MessageRepository {
 
     override fun findLastByConversation(conversationId: UUID): Message? =
         findByConversation(conversationId).lastOrNull()
+
+    override fun statsByConversations(conversationIds: Collection<UUID>): Map<UUID, MessageStats> =
+        conversationIds.mapNotNull { id ->
+            val messages = findByConversation(id)
+            if (messages.isEmpty()) null else id to MessageStats(messages.size, messages.last().sentAt)
+        }.toMap()
 
     override fun save(message: Message) {
         store.add(message)
@@ -202,6 +209,9 @@ class FakeListingContactPort : ListingContactPort {
     val listings = mutableMapOf<UUID, ListingContact>()
 
     override fun findListing(unitId: UUID): ListingContact? = listings[unitId]
+
+    override fun findListings(unitIds: Collection<UUID>): Map<UUID, ListingContact> =
+        unitIds.mapNotNull { id -> listings[id]?.let { id to it } }.toMap()
 
     fun add(
         unitId: UUID = UUID.randomUUID(),

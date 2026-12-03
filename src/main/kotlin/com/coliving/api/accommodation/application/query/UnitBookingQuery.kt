@@ -16,6 +16,9 @@ interface UnitBookingQuery {
      */
     fun getUnitBookingInfo(unitId: UUID): UnitBookingInfo?
 
+    /** Batch variant used by list endpoints to avoid one query per reservation. */
+    fun getUnitBookingInfos(unitIds: Collection<UUID>): Map<UUID, UnitBookingInfo>
+
     /**
      * Same snapshot but locking the room row (`SELECT ... FOR UPDATE`) for the
      * rest of the caller's transaction. Used when accepting a request, so two

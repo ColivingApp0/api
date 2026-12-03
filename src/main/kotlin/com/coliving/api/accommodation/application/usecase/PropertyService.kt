@@ -53,7 +53,7 @@ class PropertyService(
         propertyRepository.findById(id)?.let(assembler::propertyView)
 
     fun listByHost(hostId: UUID): List<PropertyView> =
-        propertyRepository.findByHost(hostId).map(assembler::propertyView)
+        assembler.propertyViews(propertyRepository.findByHost(hostId))
 
     @Transactional
     fun update(command: UpdatePropertyCommand): PropertyView {
@@ -107,9 +107,12 @@ class PropertyService(
     fun publicDetail(propertyId: UUID): PropertyDetailView? {
         val property = propertyRepository.findById(propertyId) ?: return null
         if (property.archived) return null
-        val publishedUnits = unitRepository.findByProperty(propertyId).filter { unit ->
-            publicationRepository.findByUnit(unit.id)?.status == PublicationStatus.PUBLICADA
-        }
+        val units = unitRepository.findByProperty(propertyId)
+        val publishedUnitIds = publicationRepository.findByUnitIds(units.map { it.id })
+            .filter { it.status == PublicationStatus.PUBLICADA }
+            .map { it.unitId }
+            .toSet()
+        val publishedUnits = units.filter { it.id in publishedUnitIds }
         if (publishedUnits.isEmpty()) return null
         val occupancy = occupancyPort.occupiedPlacesOf(publishedUnits.map { it.id })
         return PropertyDetailView(

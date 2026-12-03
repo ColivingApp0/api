@@ -33,6 +33,21 @@ class AccommodationViewAssembler(
 ) {
 
     fun propertyView(property: Property): PropertyView =
+        propertyView(
+            property,
+            propertyPhotoRepository.findByProperty(property.id).map { PhotoView(it.id, it.url, it.position) },
+        )
+
+    /** Batch variant: one photo query for every property instead of one per property. */
+    fun propertyViews(properties: List<Property>): List<PropertyView> {
+        if (properties.isEmpty()) return emptyList()
+        val photos = propertyPhotoRepository.findByPropertyIds(properties.map { it.id })
+            .groupBy { it.propertyId }
+            .mapValues { (_, list) -> list.map { PhotoView(it.id, it.url, it.position) } }
+        return properties.map { propertyView(it, photos[it.id].orEmpty()) }
+    }
+
+    private fun propertyView(property: Property, photos: List<PhotoView>): PropertyView =
         PropertyView(
             id = property.id,
             hostId = property.hostId,
@@ -44,9 +59,7 @@ class AccommodationViewAssembler(
             address = property.address,
             amenities = property.amenities,
             archived = property.archived,
-            photos = propertyPhotoRepository.findByProperty(property.id).map {
-                PhotoView(it.id, it.url, it.position)
-            },
+            photos = photos,
         )
 
     /**
@@ -68,8 +81,32 @@ class AccommodationViewAssembler(
             applicableRuleCodes = publication.applicableRuleCodes,
         )
 
-    fun unitView(unit: Unit, occupied: Int? = null): UnitView {
-        val publication = publicationRepository.findByUnit(unit.id)
+    fun unitView(unit: Unit, occupied: Int? = null): UnitView =
+        unitView(
+            unit,
+            occupied,
+            publicationRepository.findByUnit(unit.id),
+            unitPhotoRepository.findByUnit(unit.id).map { PhotoView(it.id, it.url, it.position) },
+        )
+
+    fun unitViews(units: List<Unit>, occupancy: Map<UUID, Int>): List<UnitView> {
+        if (units.isEmpty()) return emptyList()
+        val unitIds = units.map { it.id }
+        val publications = publicationRepository.findByUnitIds(unitIds).associateBy { it.unitId }
+        val photos = unitPhotoRepository.findByUnitIds(unitIds)
+            .groupBy { it.unitId }
+            .mapValues { (_, list) -> list.map { PhotoView(it.id, it.url, it.position) } }
+        return units.map { unit ->
+            unitView(unit, occupancy[unit.id] ?: 0, publications[unit.id], photos[unit.id].orEmpty())
+        }
+    }
+
+    private fun unitView(
+        unit: Unit,
+        occupied: Int?,
+        publication: Publication?,
+        photos: List<PhotoView>,
+    ): UnitView {
         val occupiedPlaces = occupied
             ?: occupancyPort.occupiedPlacesOf(listOf(unit.id))[unit.id]
             ?: 0
@@ -92,9 +129,7 @@ class AccommodationViewAssembler(
             typeCode = unit.typeCode,
             accessibilityCodes = unit.accessibilityCodes,
             sortOrder = unit.sortOrder,
-            photos = unitPhotoRepository.findByUnit(unit.id).map {
-                PhotoView(it.id, it.url, it.position)
-            },
+            photos = photos,
             publication = publication?.let(::publicationView),
             occupiedPlaces = occupiedPlaces,
             availablePlaces = available,
@@ -103,9 +138,6 @@ class AccommodationViewAssembler(
             availabilityLabel = availabilityLabel(publication?.status, available, unit.maxGuests),
         )
     }
-
-    fun unitViews(units: List<Unit>, occupancy: Map<UUID, Int>): List<UnitView> =
-        units.map { unitView(it, occupancy[it.id] ?: 0) }
 
     fun occupancy(unit: Unit, published: Boolean): OccupancyView {
         val occupied = occupancyPort.occupiedPlacesOf(listOf(unit.id))[unit.id] ?: 0

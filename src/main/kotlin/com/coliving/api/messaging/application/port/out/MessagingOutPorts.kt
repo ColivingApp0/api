@@ -27,6 +27,9 @@ data class ListingContact(
 
 interface ListingContactPort {
     fun findListing(unitId: UUID): ListingContact?
+
+    /** Batch variant for the conversation list (one lookup for all threads). */
+    fun findListings(unitIds: Collection<UUID>): Map<UUID, ListingContact>
 }
 
 interface ReportCasePort {

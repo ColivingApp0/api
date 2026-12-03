@@ -51,8 +51,10 @@ interface PublicationJpaRepository : JpaRepository<PublicationEntity, UUID> {
 
 interface PropertyPhotoJpaRepository : JpaRepository<PropertyPhotoEntity, UUID> {
     fun findByPropertyIdOrderByPositionAscCreatedAtAsc(propertyId: UUID): List<PropertyPhotoEntity>
+    fun findByPropertyIdInOrderByPositionAscCreatedAtAsc(propertyIds: List<UUID>): List<PropertyPhotoEntity>
 }
 
 interface UnitPhotoJpaRepository : JpaRepository<UnitPhotoEntity, UUID> {
     fun findByUnitIdOrderByPositionAscCreatedAtAsc(unitId: UUID): List<UnitPhotoEntity>
+    fun findByUnitIdInOrderByPositionAscCreatedAtAsc(unitIds: List<UUID>): List<UnitPhotoEntity>
 }

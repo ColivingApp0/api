@@ -36,6 +36,10 @@ class PropertyRepositoryAdapter(
         jpa.findById(id).orElse(null)?.let(::toDomainProperty)
 
     @Transactional(readOnly = true)
+    override fun findByIds(ids: Collection<UUID>): List<Property> =
+        if (ids.isEmpty()) emptyList() else jpa.findAllById(ids).map(::toDomainProperty)
+
+    @Transactional(readOnly = true)
     override fun findByHost(hostId: UUID): List<Property> =
         jpa.findByHostIdOrderByCreatedAtAsc(hostId).map(::toDomainProperty)
 
@@ -59,6 +63,10 @@ class UnitRepositoryAdapter(
     override fun findById(id: UUID): Unit? =
         jpa.findById(id).orElse(null)?.let(::toDomainUnit)
 
+    @Transactional(readOnly = true)
+    override fun findByIds(ids: Collection<UUID>): List<Unit> =
+        if (ids.isEmpty()) emptyList() else jpa.findAllById(ids).map(::toDomainUnit)
+
     @Transactional
     override fun findByIdForUpdate(id: UUID): Unit? =
         jpa.findByIdForUpdate(id)?.let(::toDomainUnit)
@@ -66,6 +74,10 @@ class UnitRepositoryAdapter(
     @Transactional(readOnly = true)
     override fun findByProperty(propertyId: UUID): List<Unit> =
         jpa.findByPropertyIdOrderBySortOrderAscCreatedAtAsc(propertyId).map(::toDomainUnit)
+
+    @Transactional(readOnly = true)
+    override fun findByPropertyIds(propertyIds: Collection<UUID>): List<Unit> =
+        if (propertyIds.isEmpty()) emptyList() else jpa.findByPropertyIdIn(propertyIds.toList()).map(::toDomainUnit)
 
     @Transactional
     override fun save(unit: Unit) {
@@ -90,6 +102,10 @@ class PublicationRepositoryAdapter(
     @Transactional(readOnly = true)
     override fun findByUnit(unitId: UUID): Publication? =
         jpa.findByUnitId(unitId)?.let(::toDomainPublication)
+
+    @Transactional(readOnly = true)
+    override fun findByUnitIds(unitIds: Collection<UUID>): List<Publication> =
+        if (unitIds.isEmpty()) emptyList() else jpa.findByUnitIdIn(unitIds.toList()).map(::toDomainPublication)
 
     @Transactional(readOnly = true)
     override fun findByStatus(status: PublicationStatus): List<Publication> =
@@ -120,6 +136,14 @@ class PropertyPhotoRepositoryAdapter(
         jpa.findByPropertyIdOrderByPositionAscCreatedAtAsc(propertyId).map(::toDomainPhoto)
 
     @Transactional(readOnly = true)
+    override fun findByPropertyIds(propertyIds: Collection<UUID>): List<PropertyPhoto> =
+        if (propertyIds.isEmpty()) {
+            emptyList()
+        } else {
+            jpa.findByPropertyIdInOrderByPositionAscCreatedAtAsc(propertyIds.toList()).map(::toDomainPhoto)
+        }
+
+    @Transactional(readOnly = true)
     override fun findById(id: UUID): PropertyPhoto? =
         jpa.findById(id).orElse(null)?.let(::toDomainPhoto)
 
@@ -147,6 +171,14 @@ class UnitPhotoRepositoryAdapter(
     @Transactional(readOnly = true)
     override fun findByUnit(unitId: UUID): List<UnitPhoto> =
         jpa.findByUnitIdOrderByPositionAscCreatedAtAsc(unitId).map(::toDomainPhoto)
+
+    @Transactional(readOnly = true)
+    override fun findByUnitIds(unitIds: Collection<UUID>): List<UnitPhoto> =
+        if (unitIds.isEmpty()) {
+            emptyList()
+        } else {
+            jpa.findByUnitIdInOrderByPositionAscCreatedAtAsc(unitIds.toList()).map(::toDomainPhoto)
+        }
 
     @Transactional(readOnly = true)
     override fun findById(id: UUID): UnitPhoto? =

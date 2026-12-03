@@ -19,4 +19,7 @@ data class ListingContactInfo(
  */
 interface ListingContactQuery {
     fun findListing(unitId: UUID): ListingContactInfo?
+
+    /** Batch variant used by the conversation list. */
+    fun findListings(unitIds: Collection<UUID>): Map<UUID, ListingContactInfo>
 }

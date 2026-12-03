@@ -9,6 +9,7 @@ import com.coliving.api.messaging.domain.model.UserBlock
 import com.coliving.api.messaging.domain.repository.ConversationRepository
 import com.coliving.api.messaging.domain.repository.ConversationReportRepository
 import com.coliving.api.messaging.domain.repository.MessageRepository
+import com.coliving.api.messaging.domain.repository.MessageStats
 import com.coliving.api.messaging.domain.repository.NotificationRepository
 import com.coliving.api.messaging.domain.repository.PushTokenRepository
 import com.coliving.api.messaging.domain.repository.UserBlockRepository
@@ -66,6 +67,14 @@ class MessageRepositoryAdapter(
     override fun findLastByConversation(conversationId: UUID): Message? =
         jpaRepository.findFirstByConversationIdOrderBySentAtDesc(conversationId)
             ?.let(MessagingMappers::toDomain)
+
+    override fun statsByConversations(conversationIds: Collection<UUID>): Map<UUID, MessageStats> =
+        if (conversationIds.isEmpty()) {
+            emptyMap()
+        } else {
+            jpaRepository.statsByConversationIds(conversationIds.toList())
+                .associate { it.getConversationId() to MessageStats(it.getTotal().toInt(), it.getLastSentAt()) }
+        }
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun save(message: Message) {

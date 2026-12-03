@@ -6,6 +6,7 @@ import com.coliving.api.messaging.domain.model.Message
 import com.coliving.api.messaging.domain.model.Notification
 import com.coliving.api.messaging.domain.model.PushToken
 import com.coliving.api.messaging.domain.model.UserBlock
+import java.time.Instant
 import java.util.UUID
 
 interface ConversationRepository {
@@ -33,8 +34,17 @@ interface MessageRepository {
     /** Most recent message of a conversation, or null when it has none. */
     fun findLastByConversation(conversationId: UUID): Message?
 
+    /** Aggregated count + last activity for several threads at once. */
+    fun statsByConversations(conversationIds: Collection<UUID>): Map<UUID, MessageStats>
+
     fun save(message: Message)
 }
+
+/** Lightweight summary used by the conversation list. */
+data class MessageStats(
+    val count: Int,
+    val lastMessageAt: Instant?,
+)
 
 interface NotificationRepository {
     fun findById(id: UUID): Notification?

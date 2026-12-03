@@ -12,6 +12,7 @@ import com.coliving.api.messaging.domain.model.Conversation
 import com.coliving.api.messaging.domain.model.Message
 import com.coliving.api.messaging.domain.repository.ConversationRepository
 import com.coliving.api.messaging.domain.repository.MessageRepository
+import com.coliving.api.messaging.domain.repository.MessageStats
 import com.coliving.api.shared.error.ConflictException
 import com.coliving.api.shared.error.ForbiddenException
 import com.coliving.api.shared.error.InvalidArgumentException
@@ -84,8 +85,20 @@ class ConversationService(
     }
 
     @Transactional(readOnly = true)
-    fun listMine(userId: UUID): List<ConversationView> =
-        conversationRepository.findByParticipant(userId).map { buildSummary(it) }
+    fun listMine(userId: UUID): List<ConversationView> {
+        val conversations = conversationRepository.findByParticipant(userId)
+        if (conversations.isEmpty()) return emptyList()
+        val unitIds = conversations.mapNotNull { it.unitId }.distinct()
+        val listings = if (unitIds.isEmpty()) emptyMap() else listingContactPort.findListings(unitIds)
+        val stats = messageRepository.statsByConversations(conversations.map { it.id })
+        return conversations.map { conversation ->
+            buildSummary(
+                conversation,
+                conversation.unitId?.let { listings[it] },
+                stats[conversation.id],
+            )
+        }
+    }
 
     @Transactional(readOnly = true)
     fun get(conversationId: UUID, requesterId: UUID): ConversationDetailView {
@@ -95,15 +108,26 @@ class ConversationService(
         return buildDetail(conversation)
     }
 
-    private fun buildDetail(conversation: Conversation): ConversationDetailView =
-        ConversationDetailView(
-            conversation = buildSummary(conversation),
-            listing = listingContext(conversation),
+    private fun buildDetail(conversation: Conversation): ConversationDetailView {
+        val listing = conversation.unitId?.let(listingContactPort::findListing)
+        return ConversationDetailView(
+            conversation = buildSummary(conversation, listing, null),
+            listing = listingContext(conversation, listing),
             messages = messageRepository.findByConversation(conversation.id).map { it.toView() },
         )
+    }
 
-    private fun buildSummary(conversation: Conversation): ConversationView {
-        val listing = conversation.unitId?.let(listingContactPort::findListing)
+    private fun buildSummary(
+        conversation: Conversation,
+        listing: ListingContact?,
+        stats: MessageStats?,
+    ): ConversationView {
+        val messageCount = stats?.count ?: messageRepository.countByConversation(conversation.id)
+        val lastMessageAt = if (stats != null) {
+            stats.lastMessageAt
+        } else {
+            messageRepository.findLastByConversation(conversation.id)?.sentAt
+        }
         return ConversationView(
             id = conversation.id,
             reservationId = conversation.reservationId,
@@ -113,17 +137,19 @@ class ConversationService(
             guestUserId = conversation.guestUserId,
             hostUserId = conversation.hostUserId,
             createdAt = conversation.createdAt,
-            messageCount = messageRepository.countByConversation(conversation.id),
-            lastMessageAt = messageRepository.findLastByConversation(conversation.id)?.sentAt,
+            messageCount = messageCount,
+            lastMessageAt = lastMessageAt,
             roomTitle = listing?.roomTitle,
             propertyTitle = listing?.propertyTitle,
             cityName = listing?.cityName,
         )
     }
 
-    private fun listingContext(conversation: Conversation): ListingContextView {
-        val listing: ListingContact? = conversation.unitId?.let(listingContactPort::findListing)
-        return ListingContextView(
+    private fun listingContext(
+        conversation: Conversation,
+        listing: ListingContact?,
+    ): ListingContextView =
+        ListingContextView(
             unitId = conversation.unitId,
             publicationId = conversation.publicationId,
             roomTitle = listing?.roomTitle,
@@ -131,7 +157,6 @@ class ConversationService(
             cityName = listing?.cityName,
             reservationId = conversation.reservationId,
         )
-    }
 }
 
 /** Shared message projection. */

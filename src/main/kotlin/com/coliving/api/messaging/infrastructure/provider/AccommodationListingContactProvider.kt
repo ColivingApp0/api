@@ -13,14 +13,18 @@ class AccommodationListingContactProvider(
 ) : ListingContactPort {
 
     override fun findListing(unitId: UUID): ListingContact? =
-        listingContactQuery.findListing(unitId)?.let {
-            ListingContact(
-                unitId = it.unitId,
-                publicationId = it.publicationId,
-                hostId = it.hostId,
-                roomTitle = it.roomTitle,
-                propertyTitle = it.propertyTitle,
-                cityName = it.cityName,
-            )
-        }
+        listingContactQuery.findListing(unitId)?.toContact()
+
+    override fun findListings(unitIds: Collection<UUID>): Map<UUID, ListingContact> =
+        listingContactQuery.findListings(unitIds).mapValues { (_, info) -> info.toContact() }
+
+    private fun com.coliving.api.accommodation.application.query.ListingContactInfo.toContact() =
+        ListingContact(
+            unitId = unitId,
+            publicationId = publicationId,
+            hostId = hostId,
+            roomTitle = roomTitle,
+            propertyTitle = propertyTitle,
+            cityName = cityName,
+        )
 }

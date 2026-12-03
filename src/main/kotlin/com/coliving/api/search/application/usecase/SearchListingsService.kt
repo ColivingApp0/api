@@ -86,7 +86,10 @@ class SearchListingsService(
                 compareByDescending<ListingFacet> { it.updatedAt }.thenBy { it.publicationId },
             )
         }
-        return sorted.map { facet ->
+        val paged = command.size?.let { size ->
+            sorted.drop(command.page * size).take(size)
+        } ?: sorted
+        return paged.map { facet ->
             ListingView(
                 publicationId = facet.publicationId,
                 unitId = facet.unitId,
@@ -134,6 +137,12 @@ class SearchListingsService(
         command.minCapacity?.let {
             if (it < 1) throw InvalidArgumentException("La capacidad mínima debe ser al menos 1")
         }
+        if (command.page < 0) throw InvalidArgumentException("page no puede ser negativo")
+        command.size?.let {
+            if (it !in 1..MAX_PAGE_SIZE) {
+                throw InvalidArgumentException("size debe estar entre 1 y $MAX_PAGE_SIZE")
+            }
+        }
         command.cityName?.trim()?.let {
             if (it.length > MAX_CITY_NAME_LENGTH) {
                 throw InvalidArgumentException("cityName no puede superar los $MAX_CITY_NAME_LENGTH caracteres")
@@ -154,6 +163,7 @@ class SearchListingsService(
 
     private companion object {
         const val MAX_CITY_NAME_LENGTH = 120
+        const val MAX_PAGE_SIZE = 100
         val DIACRITICS = Regex("\\p{M}+")
     }
 }

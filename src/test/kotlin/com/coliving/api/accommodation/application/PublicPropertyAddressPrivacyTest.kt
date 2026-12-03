@@ -154,6 +154,8 @@ private class InMemoryPropertyRepository : PropertyRepository {
 
     override fun findById(id: UUID): Property? = store[id]
 
+    override fun findByIds(ids: Collection<UUID>): List<Property> = ids.mapNotNull { store[it] }
+
     override fun findByHost(hostId: UUID): List<Property> = store.values.filter { it.hostId == hostId }
 
     override fun save(property: Property) {
@@ -168,7 +170,12 @@ private class InMemoryUnitRepository : UnitRepository {
 
     override fun findByIdForUpdate(id: UUID): Unit? = store[id]
 
+    override fun findByIds(ids: Collection<UUID>): List<Unit> = ids.mapNotNull { store[it] }
+
     override fun findByProperty(propertyId: UUID): List<Unit> = store.values.filter { it.propertyId == propertyId }
+
+    override fun findByPropertyIds(propertyIds: Collection<UUID>): List<Unit> =
+        store.values.filter { it.propertyId in propertyIds }
 
     override fun save(unit: Unit) {
         store[unit.id] = unit
@@ -181,6 +188,9 @@ private class InMemoryPublicationRepository : PublicationRepository {
     override fun findById(id: UUID): Publication? = store[id]
 
     override fun findByUnit(unitId: UUID): Publication? = store.values.firstOrNull { it.unitId == unitId }
+
+    override fun findByUnitIds(unitIds: Collection<UUID>): List<Publication> =
+        store.values.filter { it.unitId in unitIds }
 
     override fun findByStatus(status: com.coliving.api.accommodation.domain.enums.PublicationStatus): List<Publication> =
         store.values.filter { it.status == status }
@@ -196,6 +206,8 @@ private class InMemoryPublicationRepository : PublicationRepository {
 private object EmptyPropertyPhotoRepository : PropertyPhotoRepository {
     override fun findByProperty(propertyId: UUID): List<PropertyPhoto> = emptyList()
 
+    override fun findByPropertyIds(propertyIds: Collection<UUID>): List<PropertyPhoto> = emptyList()
+
     override fun findById(id: UUID): PropertyPhoto? = null
 
     override fun save(photo: PropertyPhoto) {}
@@ -205,6 +217,8 @@ private object EmptyPropertyPhotoRepository : PropertyPhotoRepository {
 
 private object EmptyUnitPhotoRepository : UnitPhotoRepository {
     override fun findByUnit(unitId: UUID): List<UnitPhoto> = emptyList()
+
+    override fun findByUnitIds(unitIds: Collection<UUID>): List<UnitPhoto> = emptyList()
 
     override fun findById(id: UUID): UnitPhoto? = null
 

@@ -66,6 +66,8 @@ private class FakeCatalog : UnitCatalogPort {
     var currentOccupyByOther = 0
 
     override fun findBookableUnit(unitId: UUID): BookableUnit? = room?.takeIf { it.unitId == unitId }
+    override fun findBookableUnits(unitIds: Collection<UUID>): Map<UUID, BookableUnit> =
+        unitIds.mapNotNull { id -> findBookableUnit(id)?.let { id to it } }.toMap()
     override fun lockBookableUnit(unitId: UUID): BookableUnit? = findBookableUnit(unitId)
     override fun unitIdsOfHost(hostId: UUID): List<UUID> = listOfNotNull(room?.unitId)
     override fun isHostOfUnit(unitId: UUID, hostId: UUID): Boolean = room?.hostId == hostId
