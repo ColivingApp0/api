@@ -1,0 +1,35 @@
+databaseChangeLog:
+  - changeSet:
+      id: 12.0.0-performance-indexes
+      author: coliving
+      comment: >
+        Indexes for the read paths exercised by search, the public catalog and
+        the host dashboards. They complement the foreign-key indexes added with
+        each schema.
+      changes:
+        - createIndex:
+            indexName: idx_accommodation_publication_status_created
+            tableName: accommodation_publication
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: created_at
+        - createIndex:
+            indexName: idx_accommodation_property_city
+            tableName: accommodation_property
+            columns:
+              - column:
+                  name: city_id
+        - createIndex:
+            indexName: idx_accommodation_property_city_name
+            tableName: accommodation_property
+            columns:
+              - column:
+                  name: city_name
+        - createIndex:
+            indexName: idx_accommodation_unit_monthly_price
+            tableName: accommodation_unit
+            columns:
+              - column:
+                  name: monthly_price

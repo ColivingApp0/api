@@ -2,7 +2,6 @@ package com.coliving.api.identity.infrastructure.security
 
 import com.coliving.api.identity.application.port.out.TokenGenerator
 import com.coliving.api.identity.domain.repository.SessionTokenStore
-import com.coliving.api.identity.domain.repository.UserRepository
 import com.coliving.api.shared.security.CurrentUser
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -23,7 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter
 @Component
 class BearerTokenAuthenticationFilter(
     private val sessionTokenStore: SessionTokenStore,
-    private val userRepository: UserRepository,
+    private val userSnapshotCache: UserSnapshotCache,
     private val tokenGenerator: TokenGenerator,
     private val clock: Clock,
 ) : OncePerRequestFilter() {
@@ -49,7 +48,7 @@ class BearerTokenAuthenticationFilter(
         val now = clock.instant()
         if (!session.isActive(now)) return
 
-        val user = userRepository.findById(session.userId) ?: return
+        val user = userSnapshotCache.findById(session.userId) ?: return
         if (!user.isActive()) return
 
         val principal = CurrentUser(

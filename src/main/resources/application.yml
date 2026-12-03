@@ -4,13 +4,21 @@ spring:
   profiles:
     active:
       - dev
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 3000
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
-        format_sql: true
+        jdbc:
+          batch_size: 30
+        order_inserts: true
+        order_updates: true
   liquibase:
     enabled: true
     change-log: classpath:/db/changelog/db.changelog-master.yaml
@@ -30,6 +38,16 @@ spring:
       mail.smtp.starttls.enable: true
 server:
   port: 8080
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types:
+      - application/json
+      - application/xml
+      - text/html
+      - text/plain
+      - text/css
+      - application/javascript
 
 # Outbound e-mail and push (RF-001, RF-003, RF-051).
 # `log` keeps local development self-contained (tokens remain in the API log);
