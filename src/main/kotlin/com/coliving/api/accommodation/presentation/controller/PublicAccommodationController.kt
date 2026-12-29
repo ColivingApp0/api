@@ -1,5 +1,6 @@
 package com.coliving.api.accommodation.presentation.controller
 
+import com.coliving.api.accommodation.application.dto.PhotoContent
 import com.coliving.api.accommodation.application.dto.PropertyDetailView
 import com.coliving.api.accommodation.application.dto.PublicationDetailView
 import com.coliving.api.accommodation.application.dto.PublicationView
@@ -7,13 +8,17 @@ import com.coliving.api.accommodation.application.dto.RoommateView
 import com.coliving.api.accommodation.application.usecase.PropertyService
 import com.coliving.api.accommodation.application.usecase.PublicationService
 import com.coliving.api.accommodation.application.usecase.ReportPublicationService
+import com.coliving.api.accommodation.application.usecase.UnitService
 import com.coliving.api.accommodation.presentation.dto.ReportPublicationRequest
 import com.coliving.api.shared.error.NotFoundException
 import com.coliving.api.shared.security.CurrentUser
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import java.util.UUID
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -38,6 +43,7 @@ class PublicAccommodationController(
     private val publicationService: PublicationService,
     private val propertyService: PropertyService,
     private val reportPublicationService: ReportPublicationService,
+    private val unitService: UnitService,
 ) {
 
     @GetMapping("/publications")
@@ -59,6 +65,28 @@ class PublicAccommodationController(
     fun property(@PathVariable id: UUID): PropertyDetailView =
         propertyService.publicDetail(id)
             ?: throw NotFoundException("Propiedad no encontrada")
+
+    /** Public bytes for an uploaded property photograph (unpredictable UUID URL). */
+    @GetMapping("/media/accommodation/properties/{propertyId}/{photoId}")
+    fun propertyPhoto(
+        @PathVariable propertyId: UUID,
+        @PathVariable photoId: UUID,
+    ): ResponseEntity<ByteArray> = imageResponse(propertyService.photoContent(propertyId, photoId))
+
+    /** Public bytes for an uploaded room photograph (unpredictable UUID URL). */
+    @GetMapping("/media/accommodation/units/{unitId}/{photoId}")
+    fun unitPhoto(
+        @PathVariable unitId: UUID,
+        @PathVariable photoId: UUID,
+    ): ResponseEntity<ByteArray> = imageResponse(unitService.photoContent(unitId, photoId))
+
+    private fun imageResponse(content: PhotoContent?): ResponseEntity<ByteArray> {
+        val photo = content ?: throw NotFoundException("Fotografía no encontrada")
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(photo.contentType))
+            .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+            .body(photo.bytes)
+    }
 
     @PostMapping("/publications/{id}/reports")
     @ResponseStatus(HttpStatus.CREATED)

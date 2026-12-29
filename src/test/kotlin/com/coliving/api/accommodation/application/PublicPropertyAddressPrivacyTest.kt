@@ -1,9 +1,13 @@
 package com.coliving.api.accommodation.application
 
+import com.coliving.api.accommodation.application.port.out.AccommodationImageScope
+import com.coliving.api.accommodation.application.port.out.AccommodationImageStorage
 import com.coliving.api.accommodation.application.port.out.HostVerificationPort
 import com.coliving.api.accommodation.application.port.out.PublicProfileCard
 import com.coliving.api.accommodation.application.port.out.PublicProfilePort
+import com.coliving.api.accommodation.application.port.out.StoredAccommodationImage
 import com.coliving.api.accommodation.application.port.out.UnitOccupancyPort
+import com.coliving.api.accommodation.application.usecase.AccommodationImageService
 import com.coliving.api.accommodation.application.usecase.AccommodationViewAssembler
 import com.coliving.api.accommodation.application.usecase.PropertyService
 import com.coliving.api.accommodation.application.usecase.PublicationService
@@ -130,6 +134,7 @@ class PublicPropertyAddressPrivacyTest {
                 propertyPhotoRepository = EmptyPropertyPhotoRepository,
                 occupancyPort = EmptyOccupancyPort,
                 assembler = assembler,
+                imageService = AccommodationImageService(EmptyAccommodationImageStorage),
             )
             publicationService = PublicationService(
                 publicationRepository = publicationRepository,
@@ -239,4 +244,18 @@ private object EmptyPublicProfilePort : PublicProfilePort {
 
 private object AlwaysVerifiedHostPort : HostVerificationPort {
     override fun isVerifiedHost(userId: UUID): Boolean = true
+}
+
+private object EmptyAccommodationImageStorage : AccommodationImageStorage {
+    override fun store(
+        scope: AccommodationImageScope,
+        ownerId: UUID,
+        photoId: UUID,
+        contentType: String,
+        bytes: ByteArray,
+    ) {}
+
+    override fun load(scope: AccommodationImageScope, ownerId: UUID, photoId: UUID): StoredAccommodationImage? = null
+
+    override fun delete(scope: AccommodationImageScope, ownerId: UUID, photoId: UUID) {}
 }

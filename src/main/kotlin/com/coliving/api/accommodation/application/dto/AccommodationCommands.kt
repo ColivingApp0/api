@@ -100,6 +100,18 @@ data class AddPhotoCommand(
     val position: Int? = null,
 )
 
+/** One uploaded image file (bytes are validated by the image service). */
+data class UploadPhotoFile(
+    val bytes: ByteArray,
+)
+
+/** Uploads one or more image files to a property or room gallery. */
+data class UploadPhotosCommand(
+    val ownerId: UUID,
+    val hostId: UUID,
+    val files: List<UploadPhotoFile>,
+)
+
 data class DeletePhotoCommand(
     val ownerId: UUID,
     val photoId: UUID,

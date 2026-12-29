@@ -15,6 +15,12 @@ data class PhotoView(
     val position: Int,
 )
 
+/** Byte content of an uploaded accommodation photograph. */
+data class PhotoContent(
+    val contentType: String,
+    val bytes: ByteArray,
+)
+
 data class PropertyView(
     val id: UUID,
     val hostId: UUID,

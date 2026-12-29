@@ -23,11 +23,12 @@ RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
 COPY --from=build /workspace/build/libs/*-SNAPSHOT.jar app.jar
 
-# Verification documents are written under `identity.storage.directory`
-# (default: ./storage/identity-documents relative to /app). The directory has
-# to exist and belong to the unprivileged runtime user; otherwise every upload
-# fails with AccessDeniedException and the API answers HTTP 500.
-RUN mkdir -p /app/storage/identity-documents \
+# Verification documents and uploaded accommodation photos are written under
+# `identity.storage.directory` / `accommodation.images.directory` (defaults
+# under /app/storage). The directories have to exist and belong to the
+# unprivileged runtime user; otherwise uploads fail with AccessDeniedException
+# and the API answers HTTP 500.
+RUN mkdir -p /app/storage/identity-documents /app/storage/accommodation-images \
     && chown -R app:app /app/storage
 
 USER app
