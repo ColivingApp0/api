@@ -85,6 +85,11 @@ identity:
     # Dev-only first ADMINISTRADOR account; overridden in application-dev.yml.
     enabled: false
 
+accommodation:
+  images:
+    # Host-uploaded property/room photos; persisted outside the public web root.
+    directory: ${ACCOMMODATION_IMAGES_DIRECTORY:./storage/accommodation-images}
+
 reputation:
   score:
     # Documented formula of the score (RF-071): the weights are configuration

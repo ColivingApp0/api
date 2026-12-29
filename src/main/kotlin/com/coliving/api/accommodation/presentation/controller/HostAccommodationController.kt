@@ -15,6 +15,8 @@ import com.coliving.api.accommodation.application.dto.SetUnitAvailabilityCommand
 import com.coliving.api.accommodation.application.dto.UnitView
 import com.coliving.api.accommodation.application.dto.UpdatePropertyCommand
 import com.coliving.api.accommodation.application.dto.UpdateUnitCommand
+import com.coliving.api.accommodation.application.dto.UploadPhotoFile
+import com.coliving.api.accommodation.application.dto.UploadPhotosCommand
 import com.coliving.api.accommodation.application.usecase.PropertyService
 import com.coliving.api.accommodation.application.usecase.PublicationService
 import com.coliving.api.accommodation.application.usecase.UnitService
@@ -33,6 +35,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import java.util.UUID
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -43,8 +46,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 
 /**
  * Host endpoints (ANFITRION only) for monthly room rental. Ownership is
@@ -123,6 +128,25 @@ class HostAccommodationController(
         @Valid @RequestBody request: AddPhotoRequest,
     ): PropertyView = requireHost(current) {
         propertyService.addPhoto(AddPhotoCommand(id, current.userId, request.url, request.position))
+    }
+
+    @PostMapping(
+        value = ["/properties/{id}/photos/upload"],
+        consumes = [MediaType.MULTIPART_FORM_DATA_VALUE],
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    fun uploadPropertyPhotos(
+        @AuthenticationPrincipal current: CurrentUser,
+        @PathVariable id: UUID,
+        @RequestParam("files", required = false) files: List<MultipartFile>?,
+    ): PropertyView = requireHost(current) {
+        propertyService.uploadPhotos(
+            UploadPhotosCommand(
+                ownerId = id,
+                hostId = current.userId,
+                files = files.orEmpty().map { UploadPhotoFile(it.bytes) },
+            ),
+        )
     }
 
     @DeleteMapping("/properties/{id}/photos/{photoId}")
@@ -237,6 +261,25 @@ class HostAccommodationController(
         @Valid @RequestBody request: AddPhotoRequest,
     ): UnitView = requireHost(current) {
         unitService.addPhoto(AddPhotoCommand(id, current.userId, request.url, request.position))
+    }
+
+    @PostMapping(
+        value = ["/units/{id}/photos/upload"],
+        consumes = [MediaType.MULTIPART_FORM_DATA_VALUE],
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    fun uploadUnitPhotos(
+        @AuthenticationPrincipal current: CurrentUser,
+        @PathVariable id: UUID,
+        @RequestParam("files", required = false) files: List<MultipartFile>?,
+    ): UnitView = requireHost(current) {
+        unitService.uploadPhotos(
+            UploadPhotosCommand(
+                ownerId = id,
+                hostId = current.userId,
+                files = files.orEmpty().map { UploadPhotoFile(it.bytes) },
+            ),
+        )
     }
 
     @DeleteMapping("/units/{id}/photos/{photoId}")

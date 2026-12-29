@@ -3,9 +3,12 @@ package com.coliving.api.accommodation.application.usecase
 import com.coliving.api.accommodation.application.dto.AddPhotoCommand
 import com.coliving.api.accommodation.application.dto.CreatePropertyCommand
 import com.coliving.api.accommodation.application.dto.DeletePhotoCommand
+import com.coliving.api.accommodation.application.dto.PhotoContent
 import com.coliving.api.accommodation.application.dto.PropertyDetailView
 import com.coliving.api.accommodation.application.dto.PropertyView
 import com.coliving.api.accommodation.application.dto.UpdatePropertyCommand
+import com.coliving.api.accommodation.application.dto.UploadPhotosCommand
+import com.coliving.api.accommodation.application.port.out.AccommodationImageScope
 import com.coliving.api.accommodation.application.port.out.UnitOccupancyPort
 import com.coliving.api.accommodation.domain.enums.PublicationStatus
 import com.coliving.api.accommodation.domain.model.Property
@@ -29,6 +32,7 @@ class PropertyService(
     private val propertyPhotoRepository: PropertyPhotoRepository,
     private val occupancyPort: UnitOccupancyPort,
     private val assembler: AccommodationViewAssembler,
+    private val imageService: AccommodationImageService,
 ) {
 
     @Transactional
@@ -137,13 +141,58 @@ class PropertyService(
     }
 
     @Transactional
+    fun uploadPhotos(command: UploadPhotosCommand): PropertyView {
+        val property = requireOwnedProperty(command.ownerId, command.hostId)
+        if (command.files.isEmpty()) throw InvalidArgumentException("Selecciona al menos una imagen")
+        val existing = propertyPhotoRepository.findByProperty(property.id)
+        if (existing.size + command.files.size > AccommodationImageService.MAX_IMAGES_PER_OWNER) {
+            throw InvalidArgumentException(
+                "Una propiedad puede tener como máximo ${AccommodationImageService.MAX_IMAGES_PER_OWNER} fotografías",
+            )
+        }
+        val validated = command.files.map { file -> file.bytes to imageService.validate(file.bytes) }
+        val storedPhotoIds = mutableListOf<UUID>()
+        var position = (existing.maxOfOrNull { it.position } ?: -1) + 1
+        try {
+            validated.forEach { (bytes, contentType) ->
+                val photoId = UUID.randomUUID()
+                imageService.store(AccommodationImageScope.PROPERTY, property.id, photoId, contentType, bytes)
+                storedPhotoIds += photoId
+                propertyPhotoRepository.save(
+                    PropertyPhoto(
+                        id = photoId,
+                        propertyId = property.id,
+                        url = imageService.mediaUrl(AccommodationImageScope.PROPERTY, property.id, photoId),
+                        position = position++,
+                    ),
+                )
+            }
+        } catch (exception: Exception) {
+            storedPhotoIds.forEach { photoId ->
+                runCatching { imageService.delete(AccommodationImageScope.PROPERTY, property.id, photoId) }
+            }
+            throw exception
+        }
+        return assembler.propertyView(property)
+    }
+
+    @Transactional
     fun deletePhoto(command: DeletePhotoCommand): PropertyView {
         val property = requireOwnedProperty(command.ownerId, command.hostId)
         val photo = propertyPhotoRepository.findById(command.photoId)
             ?: throw NotFoundException("Fotografía no encontrada")
         if (photo.propertyId != property.id) throw ForbiddenException("La fotografía no pertenece a esta propiedad")
         propertyPhotoRepository.delete(photo)
+        imageService.delete(AccommodationImageScope.PROPERTY, property.id, photo.id)
         return assembler.propertyView(property)
+    }
+
+    /** Public bytes of a host-uploaded property photo, or null when it does not exist. */
+    fun photoContent(propertyId: UUID, photoId: UUID): PhotoContent? {
+        val photo = propertyPhotoRepository.findById(photoId) ?: return null
+        if (photo.propertyId != propertyId) return null
+        val stored = imageService.load(AccommodationImageScope.PROPERTY, propertyId, photoId) ?: return null
+        return PhotoContent(contentType = stored.contentType, bytes = stored.bytes)
     }
 
     /** Reorders the photos by the given photo ids (unknown ids are ignored). */

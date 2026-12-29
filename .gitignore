@@ -42,5 +42,5 @@ out/
 .env.properties
 secrets/
 
-### Local uploaded documents (identity verification) ###
-storage/
+### Local uploaded files (verification documents and accommodation photos) ###
+/storage/
