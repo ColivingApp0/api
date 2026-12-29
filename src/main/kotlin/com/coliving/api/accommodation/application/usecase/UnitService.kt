@@ -2,9 +2,12 @@ package com.coliving.api.accommodation.application.usecase
 
 import com.coliving.api.accommodation.application.dto.AddPhotoCommand
 import com.coliving.api.accommodation.application.dto.CreateUnitCommand
+import com.coliving.api.accommodation.application.dto.PhotoContent
 import com.coliving.api.accommodation.application.dto.SetUnitAvailabilityCommand
 import com.coliving.api.accommodation.application.dto.UnitView
 import com.coliving.api.accommodation.application.dto.UpdateUnitCommand
+import com.coliving.api.accommodation.application.dto.UploadPhotosCommand
+import com.coliving.api.accommodation.application.port.out.AccommodationImageScope
 import com.coliving.api.accommodation.application.port.out.HostVerificationPort
 import com.coliving.api.accommodation.application.port.out.UnitOccupancyPort
 import com.coliving.api.accommodation.domain.enums.PublicationStatus
@@ -34,6 +37,7 @@ class UnitService(
     private val occupancyPort: UnitOccupancyPort,
     private val hostVerificationPort: HostVerificationPort,
     private val assembler: AccommodationViewAssembler,
+    private val imageService: AccommodationImageService,
 ) {
 
     @Transactional
@@ -179,13 +183,58 @@ class UnitService(
     }
 
     @Transactional
+    fun uploadPhotos(command: UploadPhotosCommand): UnitView {
+        val unit = requireOwnedUnit(command.ownerId, command.hostId)
+        if (command.files.isEmpty()) throw InvalidArgumentException("Selecciona al menos una imagen")
+        val existing = unitPhotoRepository.findByUnit(unit.id)
+        if (existing.size + command.files.size > AccommodationImageService.MAX_IMAGES_PER_OWNER) {
+            throw InvalidArgumentException(
+                "Una habitación puede tener como máximo ${AccommodationImageService.MAX_IMAGES_PER_OWNER} fotografías",
+            )
+        }
+        val validated = command.files.map { file -> file.bytes to imageService.validate(file.bytes) }
+        val storedPhotoIds = mutableListOf<UUID>()
+        var position = (existing.maxOfOrNull { it.position } ?: -1) + 1
+        try {
+            validated.forEach { (bytes, contentType) ->
+                val photoId = UUID.randomUUID()
+                imageService.store(AccommodationImageScope.UNIT, unit.id, photoId, contentType, bytes)
+                storedPhotoIds += photoId
+                unitPhotoRepository.save(
+                    UnitPhoto(
+                        id = photoId,
+                        unitId = unit.id,
+                        url = imageService.mediaUrl(AccommodationImageScope.UNIT, unit.id, photoId),
+                        position = position++,
+                    ),
+                )
+            }
+        } catch (exception: Exception) {
+            storedPhotoIds.forEach { photoId ->
+                runCatching { imageService.delete(AccommodationImageScope.UNIT, unit.id, photoId) }
+            }
+            throw exception
+        }
+        return assembler.unitView(unit)
+    }
+
+    @Transactional
     fun deletePhoto(unitId: UUID, photoId: UUID, hostId: UUID): UnitView {
         val unit = requireOwnedUnit(unitId, hostId)
         val photo = unitPhotoRepository.findById(photoId)
             ?: throw NotFoundException("Fotografía no encontrada")
         if (photo.unitId != unit.id) throw ForbiddenException("La fotografía no pertenece a esta habitación")
         unitPhotoRepository.delete(photo)
+        imageService.delete(AccommodationImageScope.UNIT, unit.id, photo.id)
         return assembler.unitView(unit)
+    }
+
+    /** Public bytes of a host-uploaded room photo, or null when it does not exist. */
+    fun photoContent(unitId: UUID, photoId: UUID): PhotoContent? {
+        val photo = unitPhotoRepository.findById(photoId) ?: return null
+        if (photo.unitId != unitId) return null
+        val stored = imageService.load(AccommodationImageScope.UNIT, unitId, photoId) ?: return null
+        return PhotoContent(contentType = stored.contentType, bytes = stored.bytes)
     }
 
     @Transactional
